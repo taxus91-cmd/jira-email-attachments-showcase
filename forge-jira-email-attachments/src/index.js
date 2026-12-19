@@ -335,7 +335,14 @@ export async function webtriggerHandler(request) {
 // ---------------------------------------------------------------------------
 export async function postFunctionHandler(event) {
   const issueKey = event?.issue?.key;
-  const config = event?.configuration || {};
+  let config = event?.configuration || {};
+  if (typeof config === 'string') {
+    try {
+      config = JSON.parse(config);
+    } catch {
+      config = {};
+    }
+  }
 
   // Recipients can be configured on the post-function or via fallback Forge variable
   const to = config.to || process.env.DEFAULT_POST_FUNCTION_TO;

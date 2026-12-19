@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "Atlassian Forge app for Jira Cloud enabling direct email delivery with real file attachments via an iCloud SMTP relay.",
   "private": true,
-  "type": "module",
   "scripts": {
     "build:ui": "npm --prefix static/ui run build",
     "test": "node --test test/*.test.js",

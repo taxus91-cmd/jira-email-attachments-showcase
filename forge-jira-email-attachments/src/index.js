@@ -15,7 +15,8 @@ import {
   MAX_TOTAL_ATTACHMENT_BYTES
 } from './validators.js';
 
-const resolver = new Resolver();
+const ResolverClass = Resolver?.default || Resolver;
+const resolver = new ResolverClass();
 
 function escapeHtml(text) {
   return String(text || '')

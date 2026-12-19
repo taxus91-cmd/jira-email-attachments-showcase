@@ -3,7 +3,8 @@ import FormData from 'form-data';
 import { assertSafeFilename } from './validators.js';
 
 function getJiraClient(asApp = false) {
-  return asApp ? api.asApp() : api.asUser();
+  const forgeApi = api?.default || api;
+  return asApp ? forgeApi.asApp() : forgeApi.asUser();
 }
 
 /**
@@ -152,7 +153,8 @@ export async function uploadAttachmentsToIssue(issueKey, files, { asApp = false 
     return [];
   }
 
-  const form = new FormData();
+  const FormDataClass = FormData?.default || FormData;
+  const form = new FormDataClass();
   for (const file of files) {
     const safeFilename = assertSafeFilename(file.filename);
     const binaryBuffer = Buffer.from(file.contentBase64, 'base64');

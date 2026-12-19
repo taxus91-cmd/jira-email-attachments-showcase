@@ -1,0 +1,43 @@
+modules:
+  jira:issueAction:
+    - key: send-email-attachments-action
+      resource: email-modal-ui
+      resolver:
+        function: resolver-fn
+      viewportSize: large
+      title: Send Email with Attachments
+  webtrigger:
+    - key: email-attachments-webtrigger
+      function: webtrigger-fn
+  jira:workflowPostFunction:
+    - key: email-attachments-post-function
+      function: post-function-fn
+      name: Send Email with Attachments
+      description: Dispatches issue attachments and latest comment via the configured
+        iCloud SMTP relay.
+  function:
+    - key: resolver-fn
+      handler: index.handler
+    - key: webtrigger-fn
+      handler: index.webtriggerHandler
+    - key: post-function-fn
+      handler: index.postFunctionHandler
+
+resources:
+  - key: email-modal-ui
+    path: static/ui/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+  external:
+    fetch:
+      backend:
+        # Replace with your deployed icloud-smtp-relay HTTPS base URL before deploying to production
+        - address: https://your-smtp-relay.example.com
+
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/03e044d2-e76b-41b8-a27c-44f10e18a2b0

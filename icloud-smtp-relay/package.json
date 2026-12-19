@@ -1,0 +1,22 @@
+{
+  "name": "icloud-smtp-relay",
+  "version": "1.0.0",
+  "description": "Lightweight, hardened HTTP-to-SMTP relay for iCloud Mail used by the Forge Direct Email with Attachments app.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "nodemailer": "^6.10.0"
+  }
+}

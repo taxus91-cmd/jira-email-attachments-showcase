@@ -1,0 +1,17 @@
+{
+  "name": "forge-jira-email-attachments",
+  "version": "1.0.0",
+  "description": "Atlassian Forge app for Jira Cloud enabling direct email delivery with real file attachments via an iCloud SMTP relay.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:ui": "npm --prefix static/ui run build",
+    "test": "node --test test/*.test.js",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^6.0.0",
+    "@forge/resolver": "^1.6.11",
+    "form-data": "^4.0.2"
+  }
+}

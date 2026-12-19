@@ -166,14 +166,24 @@ forge install --site your-site.atlassian.net --product jira
 forge webtrigger
 ```
 
-### 5. Configure a Jira Automation Self-Transition Rule
+### 5. Configure a Workflow Self-Transition or Jira Automation Rule
 
-Because Jira Cloud does not allow injecting a Custom UI modal directly inside a native Workflow Transition Screen, you can trigger email dispatch cleanly on a self-transition:
+Because Jira Cloud does not allow injecting a Custom UI modal directly inside a native Workflow Transition Screen, you can trigger email dispatch cleanly on a global self-transition (*Any status → Itself*) in either of two ways:
+
+#### Option A: Native Workflow Webhook + Transition Screen (Recommended for Self-Transitions)
+
+1. Create a Jira Transition Screen (e.g. **Send Email with Attachments Screen**) containing the **Attachment** field (Jira automatically includes the **Comment** field on transition screens).
+2. In **Project Settings → Workflows**, add a global self-transition (*Any status → Itself*) named **Send Email with Attachments** and attach that screen.
+3. In **Settings → System → WebHooks**, create a Webhook pointing to your Forge Webtrigger URL (`forge webtrigger create ...`) with no global events selected, then attach **Post Function → Trigger a webhook** to your self-transition.
+4. Set a default recipient in Forge: `forge variables set DEFAULT_POST_FUNCTION_TO "recipient@example.com"`.
+   - When triggered from a workflow webhook, `webtriggerHandler` automatically sends **only the attachment(s) added in that transition dialog** (via `changelog.items`, falling back to the single most recent attachment on the issue) along with the latest comment, and logs an ADF audit comment on the issue.
+
+#### Option B: Jira Automation Rule (`Send web request`)
 
 1. In Jira Cloud, open **Project Settings → Automation → Create rule**.
-2. **Trigger**: *Issue transitioned* (select your self-transition, e.g., `Send Email with Attachments`, or *Comment added* / *Manual trigger*).
+2. **Trigger**: *Manual trigger from issue* (appears under the `⚡` **Automations** button and supports user input fields for `to`, `cc`, and `message`) or *Issue transitioned*.
 3. **Action**: *Send web request*:
-   - **Web request URL**: Paste the Forge Webtrigger URL from `forge webtrigger`.
+   - **Web request URL**: Paste the Forge Webtrigger URL from `forge webtrigger create`.
    - **HTTP method**: `POST`
    - **Web request body**: *Custom data*
    - **Content-Type**: `application/json`
@@ -190,11 +200,13 @@ Paste the following smart-value JSON directly into the **Send web request** acti
   "subject": "[{{issue.key}}] {{issue.summary}}",
   "messageBody": "{{comment.body.jsonEncode}}",
   "includeLatestComment": true,
+  "latestAttachmentOnly": true,
+  "postComment": true,
   "attachmentIds": [{{#issue.attachment}}"{{id}}"{{^last}},{{/last}}{{/issue.attachment}}]
 }
 ```
 
-> **Tip:** To send only the single attachment that triggered an *Attachment added* rule, replace `attachmentIds` with `["{{attachment.id}}"]`.
+> **Tip:** To send only the single attachment that triggered an *Attachment added* rule, replace `attachmentIds` with `["{{attachment.id}}"]`, or set `"attachmentIds": []` with `"latestAttachmentOnly": true` to send only the newest attachment on the issue.
 
 ---
 

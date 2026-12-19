@@ -34,8 +34,8 @@ permissions:
   external:
     fetch:
       backend:
-        # Replace with your deployed icloud-smtp-relay HTTPS base URL before deploying to production
-        - address: https://your-smtp-relay.example.com
+        # Wildcard for Cloudflare Quick Tunnel during dev (replace with fixed Render/Fly.io URL for production)
+        - address: https://*.trycloudflare.com
 
 app:
   runtime:

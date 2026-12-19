@@ -294,6 +294,13 @@ export async function webtriggerHandler(request) {
     const rawBody = typeof request.body === 'string' ? request.body : JSON.stringify(request.body || {});
     const payload = rawBody ? JSON.parse(rawBody) : {};
 
+    // Support both Jira Automation custom payloads ({ issueKey, to, ... })
+    // and native Jira Workflow Webhook payloads ({ issue: { key }, ... }).
+    const issueKey = payload.issueKey || payload.issue?.key;
+    const isNativeWebhook = !payload.issueKey && Boolean(payload.issue?.key);
+    const to = payload.to || process.env.DEFAULT_POST_FUNCTION_TO;
+    const cc = payload.cc || process.env.DEFAULT_POST_FUNCTION_CC || '';
+
     const attachmentIds = Array.isArray(payload.attachmentIds)
       ? payload.attachmentIds.filter(Boolean).map(String)
       : typeof payload.attachmentIds === 'string' && payload.attachmentIds.trim()
@@ -301,15 +308,15 @@ export async function webtriggerHandler(request) {
         : [];
 
     const result = await sendIssueAttachments({
-      issueKey: payload.issueKey,
-      to: payload.to,
-      cc: payload.cc,
+      issueKey,
+      to,
+      cc,
       subject: payload.subject,
       messageBody: payload.messageBody || payload.text,
       existingAttachmentIds: attachmentIds,
       includeAllExisting: attachmentIds.length === 0,
       includeLatestComment: payload.includeLatestComment !== false,
-      postComment: payload.postComment === true,
+      postComment: isNativeWebhook ? true : payload.postComment === true,
       asApp: true
     });
 
@@ -334,43 +341,51 @@ export async function webtriggerHandler(request) {
 // 3. Jira Workflow Post-Function Handler
 // ---------------------------------------------------------------------------
 export async function postFunctionHandler(event) {
-  const issueKey = event?.issue?.key;
-  let config = event?.configuration || {};
-  if (typeof config === 'string') {
-    try {
-      config = JSON.parse(config);
-    } catch {
-      config = {};
+  console.log('[postFunctionHandler] Invoked:', JSON.stringify({
+    issueKey: event?.issue?.key,
+    transitionName: event?.transition?.name,
+    hasConfig: Boolean(event?.configuration)
+  }));
+
+  try {
+    const issueKey = event?.issue?.key;
+    let config = event?.configuration || {};
+    if (typeof config === 'string') {
+      try {
+        config = JSON.parse(config);
+      } catch {
+        config = {};
+      }
     }
+
+    // Recipients can be configured on the post-function or via fallback Forge variable
+    const to = config.to || process.env.DEFAULT_POST_FUNCTION_TO;
+    const cc = config.cc || process.env.DEFAULT_POST_FUNCTION_CC || '';
+
+    if (!issueKey || !to) {
+      console.warn(
+        '[postFunctionHandler] Skipping email dispatch: missing issueKey or recipient configuration.',
+        { issueKey, hasTo: Boolean(to) }
+      );
+      return { ok: false, skipped: true, reason: 'Missing issueKey or recipient email.' };
+    }
+
+    const result = await sendIssueAttachments({
+      issueKey,
+      to,
+      cc,
+      subject: config.subject,
+      messageBody: config.messageBody,
+      includeAllExisting: true,
+      includeLatestComment: true,
+      postComment: true,
+      asApp: true
+    });
+
+    console.log('[postFunctionHandler] Result:', JSON.stringify(result));
+    return result;
+  } catch (err) {
+    console.error('[postFunctionHandler] Unhandled error:', err?.message || err);
+    return { ok: false, error: err?.message || String(err) };
   }
-
-  // Recipients can be configured on the post-function or via fallback Forge variable
-  const to = config.to || process.env.DEFAULT_POST_FUNCTION_TO;
-  const cc = config.cc || process.env.DEFAULT_POST_FUNCTION_CC || '';
-
-  if (!issueKey || !to) {
-    console.warn(
-      '[postFunctionHandler] Skipping email dispatch: missing issueKey or recipient configuration.',
-      { issueKey, hasTo: Boolean(to) }
-    );
-    return { ok: false, skipped: true, reason: 'Missing issueKey or recipient email.' };
-  }
-
-  const result = await sendIssueAttachments({
-    issueKey,
-    to,
-    cc,
-    subject: config.subject,
-    messageBody: config.messageBody,
-    includeAllExisting: true,
-    includeLatestComment: true,
-    postComment: true,
-    asApp: true
-  });
-
-  if (!result.ok) {
-    console.error('[postFunctionHandler] Email dispatch failed:', JSON.stringify(result));
-  }
-
-  return result;
 }

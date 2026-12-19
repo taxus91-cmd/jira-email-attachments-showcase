@@ -58,6 +58,7 @@ export async function sendIssueAttachments({
   newFiles = [],
   existingAttachmentIds = [],
   includeAllExisting = false,
+  latestAttachmentOnly = false,
   includeLatestComment = false,
   postComment = true,
   asApp = false
@@ -97,9 +98,20 @@ export async function sendIssueAttachments({
 
   // Validate new files and existing selection against the 10 MB combined budget upfront
   const selectedIdSet = new Set((existingAttachmentIds || []).map(String));
-  const selectedExistingMeta = includeAllExisting
-    ? issueMeta.attachments
-    : issueMeta.attachments.filter((att) => selectedIdSet.has(String(att.id)));
+  let selectedExistingMeta;
+  if (selectedIdSet.size > 0) {
+    selectedExistingMeta = issueMeta.attachments.filter((att) => selectedIdSet.has(String(att.id)));
+  } else if (latestAttachmentOnly) {
+    const sorted = [...issueMeta.attachments].sort((a, b) => {
+      const timeDiff = (Date.parse(b.created || 0) || 0) - (Date.parse(a.created || 0) || 0);
+      return timeDiff !== 0 ? timeDiff : Number(b.id) - Number(a.id);
+    });
+    selectedExistingMeta = sorted.length > 0 ? [sorted[0]] : [];
+  } else if (includeAllExisting) {
+    selectedExistingMeta = issueMeta.attachments;
+  } else {
+    selectedExistingMeta = [];
+  }
 
   const sanitizedNewFiles = (newFiles || []).map((file) => ({
     filename: assertSafeFilename(file.filename),
@@ -307,14 +319,29 @@ export async function webtriggerHandler(request) {
         ? payload.attachmentIds.split(',').map((s) => s.trim()).filter(Boolean)
         : [];
 
+    // For native Jira workflow webhooks, prefer attachment(s) added in this transition's
+    // changelog; if none appear in changelog, fall back to only the single latest attachment.
+    const changelogAttachmentIds = isNativeWebhook && Array.isArray(payload.changelog?.items)
+      ? payload.changelog.items
+          .filter((item) => item?.field === 'Attachment' && item?.to)
+          .map((item) => String(item.to))
+      : [];
+
+    const resolvedAttachmentIds = attachmentIds.length > 0
+      ? attachmentIds
+      : changelogAttachmentIds;
+
+    const latestOnly = payload.latestAttachmentOnly === true || (isNativeWebhook && resolvedAttachmentIds.length === 0);
+
     const result = await sendIssueAttachments({
       issueKey,
       to,
       cc,
       subject: payload.subject,
       messageBody: payload.messageBody || payload.text,
-      existingAttachmentIds: attachmentIds,
-      includeAllExisting: attachmentIds.length === 0,
+      existingAttachmentIds: resolvedAttachmentIds,
+      includeAllExisting: !latestOnly && resolvedAttachmentIds.length === 0,
+      latestAttachmentOnly: latestOnly,
       includeLatestComment: payload.includeLatestComment !== false,
       postComment: isNativeWebhook ? true : payload.postComment === true,
       asApp: true

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -270,7 +271,7 @@ export function createApp() {
 }
 
 // Start server only when executed directly
-const isDirectRun = process.argv[1] && new URL(import.meta.url).pathname === process.argv[1];
+const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isDirectRun) {
   const port = Number(process.env.PORT || 3000);
   const app = createApp();
